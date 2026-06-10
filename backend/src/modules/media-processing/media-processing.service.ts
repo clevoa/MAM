@@ -192,4 +192,34 @@ export class MediaProcessingService {
     this.logger.log(`Waveform generated: ${filename}`);
     return { outputPath, filename };
   }
+
+  /**
+   * Generates a JPEG thumbnail for image files (resize to 480px height).
+   */
+  async generateImageThumbnail(
+    inputPath: string,
+    assetId: string,
+  ): Promise<{ outputPath: string; filename: string }> {
+    const filename = `${assetId}_thumb.jpg`;
+    const outputPath = path.join(this.storageRoot, 'thumbnails', filename);
+
+    this.logger.log(`Generating image thumbnail → ${outputPath}`);
+
+    await execFileAsync(this.ffmpegPath, [
+      '-y',
+      '-i', inputPath,
+      '-vf', 'scale=-2:480',
+      '-q:v', '3',
+      outputPath,
+    ], { timeout: 60000 });
+
+    if (!fs.existsSync(outputPath)) {
+      throw new Error(`Image thumbnail generation failed: ${outputPath} not created`);
+    }
+
+    const stats = fs.statSync(outputPath);
+    this.logger.log(`Image thumbnail generated: ${filename} (${(stats.size / 1024).toFixed(1)} KB)`);
+
+    return { outputPath, filename };
+  }
 }

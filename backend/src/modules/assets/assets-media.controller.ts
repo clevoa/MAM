@@ -45,4 +45,21 @@ export class AssetsMediaController {
     const stream = fs.createReadStream(proxy.path);
     stream.pipe(res);
   }
+
+  /** GET /api/v1/media-stream/:id/original — Serve original file (images, etc.) */
+  @Get(':id/original')
+  async getOriginal(@Param('id') id: string, @Res() res: Response) {
+    const asset = await this.assetsService.findById(id);
+
+    if (!asset.storagePath || !fs.existsSync(asset.storagePath)) {
+      return res.status(404).json({ message: 'Original file not found' });
+    }
+
+    const stat = fs.statSync(asset.storagePath);
+    res.setHeader('Content-Type', asset.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Length', stat.size);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    const stream = fs.createReadStream(asset.storagePath);
+    stream.pipe(res);
+  }
 }

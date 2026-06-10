@@ -183,7 +183,23 @@ export default function AssetDetailPage() {
                 </p>
               </div>
             ) : asset.assetType === "image" ? (
-              <span style={{ fontSize: "5rem" }}>🖼️</span>
+              <img
+                src={assetsApi.getOriginalUrl(asset.id)}
+                alt={asset.title}
+                style={{
+                  maxWidth: "100%",
+                  maxHeight: 450,
+                  objectFit: "contain",
+                  borderRadius: 4,
+                }}
+                onError={(e) => {
+                  // Fallback to emoji if image fails to load
+                  const parent = (e.target as HTMLImageElement).parentElement;
+                  if (parent) {
+                    parent.innerHTML = '<span style="font-size: 5rem">🖼️</span><p style="color: var(--text-muted); margin-top: 8px; font-size: 0.85rem">Erro ao carregar preview</p>';
+                  }
+                }}
+              />
             ) : (
               <span style={{ fontSize: "5rem" }}>{ASSET_TYPE_CONFIG[asset.assetType]?.icon}</span>
             )}

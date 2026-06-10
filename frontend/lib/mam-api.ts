@@ -120,6 +120,17 @@ export const assetsApi = {
         : `${window.location.protocol}//${window.location.host}/api/v1`;
     return `${base}/media-stream/${assetId}/proxy`;
   },
+
+  /** Build original file URL (for image preview) */
+  getOriginalUrl: (assetId: string) => {
+    const hostname =
+      typeof window !== "undefined" ? window.location.hostname : "localhost";
+    const base =
+      hostname === "localhost" || hostname === "127.0.0.1"
+        ? "http://localhost:3001/api/v1"
+        : `${window.location.protocol}//${window.location.host}/api/v1`;
+    return `${base}/media-stream/${assetId}/original`;
+  },
 };
 
 // --- Tags API ---

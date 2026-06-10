@@ -40,7 +40,7 @@ export class MediaProcessingProcessor extends WorkerHost {
       const isImage = mimeType.startsWith('image/');
 
       let probeResult = null;
-      if (isVideo || isAudio) {
+      if (isVideo || isAudio || isImage) {
         probeResult = await this.mediaService.probe(filePath);
         await job.updateProgress(30);
 
@@ -95,6 +95,24 @@ export class MediaProcessingProcessor extends WorkerHost {
           });
         } catch (err) {
           this.logger.warn(`Waveform generation failed for ${assetId}: ${err.message}`);
+        }
+      }
+
+      // 4b. Generate thumbnail for images (resized JPEG for grid view)
+      if (isImage) {
+        try {
+          const thumb = await this.mediaService.generateImageThumbnail(filePath, assetId);
+          const thumbStats = require('fs').statSync(thumb.outputPath);
+          await this.assetsService.addFile(assetId, {
+            fileRole: FileRole.THUMBNAIL,
+            filename: thumb.filename,
+            path: thumb.outputPath,
+            size: thumbStats.size,
+            mimeType: 'image/jpeg',
+          });
+          await job.updateProgress(70);
+        } catch (err) {
+          this.logger.warn(`Image thumbnail generation failed for ${assetId}: ${err.message}`);
         }
       }
 
