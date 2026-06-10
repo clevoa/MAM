@@ -73,20 +73,10 @@ export default function UploadPage() {
       setProgress((p) => ({ ...p, [key]: 0 }));
 
       try {
-        const mime = getMimeType(file.name);
-        // Create asset record
-        const { data: asset } = await assetsApi.create({
-          title: file.name.replace(/\.[^.]+$/, ""),
-          originalFilename: file.name,
-          fileSize: file.size,
-          mimeType: mime,
+        // Real upload with progress tracking
+        await assetsApi.uploadFile(file, (pct) => {
+          setProgress((prev) => ({ ...prev, [key]: pct }));
         });
-
-        // Simulate progress (actual chunked upload will integrate with existing uploader)
-        for (let p = 10; p <= 100; p += 10) {
-          await new Promise((r) => setTimeout(r, 200));
-          setProgress((prev) => ({ ...prev, [key]: p }));
-        }
 
         setCompleted((prev) => [...prev, key]);
       } catch (err) {

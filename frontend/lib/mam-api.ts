@@ -59,6 +59,42 @@ export const assetsApi = {
   /** Get dashboard stats */
   getStats: () => api.get<DashboardStats>("/assets/stats"),
 
+  /** Upload a file (real upload with FormData) */
+  uploadFile: (file: File, onProgress?: (pct: number) => void): Promise<Asset> => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return new Promise((resolve, reject) => {
+      const token = typeof window !== "undefined" ? sessionStorage.getItem("accessToken") : "";
+      const hostname = typeof window !== "undefined" ? window.location.hostname : "localhost";
+      const base =
+        hostname === "localhost" || hostname === "127.0.0.1"
+          ? "http://localhost:3001/api/v1"
+          : `${window.location.protocol}//${window.location.host}/api/v1`;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${base}/assets/upload`);
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) {
+          onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(JSON.parse(xhr.responseText));
+        } else {
+          reject(new Error(xhr.responseText));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("Upload failed"));
+      xhr.send(formData);
+    });
+  },
+
   /** Trigger media processing (ffprobe + thumbnail + proxy) */
   triggerProcessing: (id: string) =>
     api.post<{ jobId: string; assetId: string; status: string }>(`/assets/${id}/process`),

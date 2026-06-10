@@ -1,7 +1,8 @@
 import {
   Controller, Get, Post, Patch, Delete, Param, Body, Query,
-  UseGuards, Req, Res, HttpCode, HttpStatus,
+  UseGuards, UseInterceptors, UploadedFile, Req, Res, HttpCode, HttpStatus,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AssetsService, ListAssetsOptions } from './assets.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
@@ -13,6 +14,7 @@ import { CollectionsService } from '../collections/collections.service';
 import { AuditService } from '../audit/audit.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -63,6 +65,7 @@ export class AssetsController {
     private readonly tagsService: TagsService,
     private readonly collectionsService: CollectionsService,
     private readonly auditService: AuditService,
+    private readonly configService: ConfigService,
     @InjectQueue('media-processing') private readonly processingQueue: Queue,
   ) {}
 
@@ -84,6 +87,56 @@ export class AssetsController {
         assetId: asset.id,
         filePath: dto.storagePath,
         mimeType: dto.mimeType,
+      }, {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: 100,
+        removeOnFail: 200,
+      });
+    }
+
+    return asset;
+  }
+
+  /** POST /api/v1/assets/upload — Upload a file and create asset with processing */
+  @Post('upload')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024 * 1024 } }))
+  async uploadFile(@UploadedFile() file: Express.Multer.File, @Req() req: any) {
+    if (!file) {
+      return { error: 'No file provided' };
+    }
+
+    const storageRoot = this.configService.get<string>('STORAGE_ROOT') || 'G:/assets';
+    const originalsDir = path.join(storageRoot, 'originals');
+    if (!fs.existsSync(originalsDir)) {
+      fs.mkdirSync(originalsDir, { recursive: true });
+    }
+
+    // Save file to disk
+    const safeFilename = `${Date.now()}_${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const filePath = path.join(originalsDir, safeFilename);
+    fs.writeFileSync(filePath, file.buffer);
+
+    // Create asset with storagePath
+    const asset = await this.assetsService.create({
+      title: file.originalname.replace(/\.[^.]+$/, ''),
+      originalFilename: file.originalname,
+      fileSize: file.size,
+      mimeType: file.mimetype,
+      storagePath: filePath.replace(/\\/g, '/'),
+      createdById: req.user.sub,
+    });
+
+    // Auto-enqueue processing
+    if (
+      file.mimetype.startsWith('video/') ||
+      file.mimetype.startsWith('audio/') ||
+      file.mimetype.startsWith('image/')
+    ) {
+      await this.processingQueue.add('process-asset', {
+        assetId: asset.id,
+        filePath: filePath.replace(/\\/g, '/'),
+        mimeType: file.mimetype,
       }, {
         attempts: 3,
         backoff: { type: 'exponential', delay: 5000 },
