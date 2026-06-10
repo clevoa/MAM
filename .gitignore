@@ -1,0 +1,56 @@
+# === Dependencies ===
+node_modules/
+
+# === Build output ===
+dist/
+.next/
+*.tsbuildinfo
+
+# === Environment ===
+.env
+.env.local
+.env.*.local
+
+# === Storage / Uploads ===
+.storage/
+G:/assets/
+
+# === Logs ===
+*.log
+caddy_debug.txt
+
+# === OS junk ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === Editor / IDE ===
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# === Docker volumes (local) ===
+postgres_data/
+redis_data/
+
+# === Legacy / scratch files ===
+*.exe
+check_*.js
+scratchpad_*.md
+
+# === Debug / test scripts (backend) ===
+backend/count_folders.js
+backend/debug_folders.js
+backend/diagnostics.js
+backend/dump.json
+backend/dump_dirs.js
+backend/fix_*.js
+backend/reset.js
+backend/resync_*.js
+backend/test_*.js
+backend/tmp-chunks/
+
+# === Agent / Go binary ===
+agent/dropmidia-agent
+agent/dropmidia-agent.exe
