@@ -10,6 +10,8 @@ import { Type } from 'class-transformer';
 import { TagsService } from '../tags/tags.service';
 import { CollectionsService } from '../collections/collections.service';
 import { AuditService } from '../audit/audit.service';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 
 // --- DTOs ---
 
@@ -58,15 +60,36 @@ export class AssetsController {
     private readonly tagsService: TagsService,
     private readonly collectionsService: CollectionsService,
     private readonly auditService: AuditService,
+    @InjectQueue('media-processing') private readonly processingQueue: Queue,
   ) {}
 
   /** POST /api/v1/assets — Create asset manually */
   @Post()
   async create(@Body() dto: CreateAssetDto, @Req() req: any) {
-    return this.assetsService.create({
+    const asset = await this.assetsService.create({
       ...dto,
       createdById: req.user.sub,
     });
+
+    // Auto-enqueue processing for video/audio/image assets
+    if (dto.storagePath && dto.mimeType && (
+      dto.mimeType.startsWith('video/') ||
+      dto.mimeType.startsWith('audio/') ||
+      dto.mimeType.startsWith('image/')
+    )) {
+      await this.processingQueue.add('process-asset', {
+        assetId: asset.id,
+        filePath: dto.storagePath,
+        mimeType: dto.mimeType,
+      }, {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: 100,
+        removeOnFail: 200,
+      });
+    }
+
+    return asset;
   }
 
   /** GET /api/v1/assets — List assets with pagination, filters, search */
@@ -153,5 +176,27 @@ export class AssetsController {
   @Get(':id/files')
   async getFiles(@Param('id') id: string) {
     return this.assetsService.getFiles(id);
+  }
+
+  /** POST /api/v1/assets/:id/process — Trigger media processing manually */
+  @Post(':id/process')
+  async triggerProcessing(@Param('id') id: string) {
+    const asset = await this.assetsService.findById(id);
+    if (!asset.storagePath) {
+      return { error: 'No storage path — cannot process' };
+    }
+
+    const job = await this.processingQueue.add('process-asset', {
+      assetId: asset.id,
+      filePath: asset.storagePath,
+      mimeType: asset.mimeType || 'application/octet-stream',
+    }, {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 5000 },
+      removeOnComplete: 100,
+      removeOnFail: 200,
+    });
+
+    return { jobId: job.id, assetId: asset.id, status: 'queued' };
   }
 }

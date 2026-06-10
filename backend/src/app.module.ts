@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BullModule } from '@nestjs/bullmq';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { FoldersModule } from './folders/folders.module';
@@ -17,6 +18,7 @@ import { AssetsModule } from './modules/assets/assets.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { CollectionsModule } from './modules/collections/collections.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { MediaProcessingModule } from './modules/media-processing/media-processing.module';
 
 @Module({
   imports: [
@@ -36,6 +38,17 @@ import { AuditModule } from './modules/audit/audit.module';
       }),
       inject: [ConfigService],
     }),
+    // BullMQ (Redis queue for media processing)
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (cfg: ConfigService) => ({
+        connection: {
+          host: cfg.get('REDIS_HOST') || 'localhost',
+          port: Number(cfg.get('REDIS_PORT')) || 6379,
+        },
+      }),
+      inject: [ConfigService],
+    }),
     // Legacy modules (preserved)
     AuthModule,
     UsersModule,
@@ -51,6 +64,7 @@ import { AuditModule } from './modules/audit/audit.module';
     TagsModule,
     CollectionsModule,
     AuditModule,
+    MediaProcessingModule,
   ],
 })
 export class AppModule {}
