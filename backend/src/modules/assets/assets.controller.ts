@@ -1,7 +1,8 @@
 import {
   Controller, Get, Post, Patch, Delete, Param, Body, Query,
-  UseGuards, Req, HttpCode, HttpStatus,
+  UseGuards, Req, Res, HttpCode, HttpStatus,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { AssetsService, ListAssetsOptions } from './assets.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AssetStatus } from './entities/asset.entity';
@@ -12,6 +13,8 @@ import { CollectionsService } from '../collections/collections.service';
 import { AuditService } from '../audit/audit.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import * as path from 'path';
+import * as fs from 'fs';
 
 // --- DTOs ---
 

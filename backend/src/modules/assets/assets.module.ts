@@ -5,6 +5,7 @@ import { Asset } from './entities/asset.entity';
 import { AssetFile } from './entities/asset-file.entity';
 import { AssetMetadata } from './entities/asset-metadata.entity';
 import { AssetsController } from './assets.controller';
+import { AssetsMediaController } from './assets-media.controller';
 import { AssetsService } from './assets.service';
 import { AuditModule } from '../audit/audit.module';
 import { TagsModule } from '../tags/tags.module';
@@ -18,7 +19,7 @@ import { CollectionsModule } from '../collections/collections.module';
     TagsModule,
     CollectionsModule,
   ],
-  controllers: [AssetsController],
+  controllers: [AssetsController, AssetsMediaController],
   providers: [AssetsService],
   exports: [AssetsService],
 })

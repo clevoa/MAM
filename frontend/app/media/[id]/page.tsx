@@ -138,20 +138,52 @@ export default function AssetDetailPage() {
           {/* Preview area */}
           <div className="glass" style={{
             borderRadius: 12, overflow: "hidden", marginBottom: "1.25rem",
-            height: 400, display: "flex", alignItems: "center", justifyContent: "center",
+            minHeight: 300, display: "flex", alignItems: "center", justifyContent: "center",
             background: "var(--bg-hover)", position: "relative",
           }}>
-            {asset.assetType === "video" ? (
+            {asset.status === "processing" ? (
               <div style={{ textAlign: "center" }}>
-                <span style={{ fontSize: "4rem" }}>🎬</span>
+                <div style={{ fontSize: "2.5rem", animation: "spin 2s linear infinite" }}>⚙️</div>
+                <p style={{ color: "var(--accent)", marginTop: 12, fontSize: "0.9rem", fontWeight: 500 }}>
+                  Processando...
+                </p>
+                <p style={{ color: "var(--text-muted)", marginTop: 4, fontSize: "0.8rem" }}>
+                  FFmpeg extraindo metadados, thumbnail e proxy
+                </p>
+                <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+              </div>
+            ) : asset.assetType === "video" && (asset.status === "ready" || asset.status === "review" || asset.status === "approved") ? (
+              <div style={{ width: "100%", height: "100%" }}>
+                <video
+                  controls
+                  poster={assetsApi.getThumbnailUrl(asset.id)}
+                  style={{ width: "100%", maxHeight: 450, background: "#000" }}
+                >
+                  <source src={assetsApi.getProxyUrl(asset.id)} type="video/mp4" />
+                  Seu navegador não suporta vídeo HTML5.
+                </video>
+              </div>
+            ) : asset.assetType === "audio" && (asset.status === "ready" || asset.status === "review" || asset.status === "approved") ? (
+              <div style={{ textAlign: "center", width: "100%", padding: "2rem" }}>
+                <img
+                  src={assetsApi.getThumbnailUrl(asset.id)}
+                  alt="Waveform"
+                  style={{ maxWidth: "100%", borderRadius: 8, marginBottom: 16 }}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                />
+                <audio controls style={{ width: "80%" }}>
+                  <source src={assetsApi.getProxyUrl(asset.id)} />
+                </audio>
+              </div>
+            ) : asset.assetType === "video" || asset.assetType === "audio" ? (
+              <div style={{ textAlign: "center" }}>
+                <span style={{ fontSize: "4rem" }}>{asset.assetType === "video" ? "🎬" : "🎵"}</span>
                 <p style={{ color: "var(--text-muted)", marginTop: 8, fontSize: "0.85rem" }}>
                   Preview disponível após processamento
                 </p>
               </div>
             ) : asset.assetType === "image" ? (
               <span style={{ fontSize: "5rem" }}>🖼️</span>
-            ) : asset.assetType === "audio" ? (
-              <span style={{ fontSize: "5rem" }}>🎵</span>
             ) : (
               <span style={{ fontSize: "5rem" }}>{ASSET_TYPE_CONFIG[asset.assetType]?.icon}</span>
             )}
@@ -343,6 +375,35 @@ export default function AssetDetailPage() {
           <div className="glass" style={{ borderRadius: 12, padding: "1.25rem" }}>
             <h3 style={{ fontSize: "0.95rem", fontWeight: 600, marginBottom: 12 }}>Ações</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {(asset.status === "uploaded") && (
+                <button
+                  className="btn-primary"
+                  style={{ width: "100%", fontSize: "0.85rem", justifyContent: "flex-start", display: "flex", gap: 8 }}
+                  onClick={async () => {
+                    try {
+                      await assetsApi.triggerProcessing(asset.id);
+                      alert("Processamento iniciado! A página será atualizada.");
+                      // Poll for status change
+                      const poll = setInterval(async () => {
+                        try {
+                          const { data } = await assetsApi.get(asset.id);
+                          if (data.status !== "processing") {
+                            clearInterval(poll);
+                            loadAsset();
+                          } else {
+                            setAsset(data);
+                          }
+                        } catch { clearInterval(poll); }
+                      }, 3000);
+                      loadAsset();
+                    } catch (err: any) {
+                      alert(err.response?.data?.message || "Erro ao iniciar processamento");
+                    }
+                  }}
+                >
+                  🔄 Processar com FFmpeg
+                </button>
+              )}
               <button className="btn-ghost" style={{ width: "100%", fontSize: "0.85rem", justifyContent: "flex-start", display: "flex", gap: 8 }}>
                 ⬇️ Download Original
               </button>
