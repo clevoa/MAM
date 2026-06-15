@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎬 MAM 10 — Frontend (Next.js)
 
-## Getting Started
+Este é o subprojeto do **Frontend** do sistema MAM 10 (Media Asset Management), construído utilizando **Next.js 15+** com React e TailwindCSS/Vanilla CSS para uma interface moderna, responsiva e fluida.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 📋 Pré-requisitos
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Certifique-se de que o **Backend** do MAM 10 e o **Banco de Dados** (PostgreSQL/Redis) estejam em execução. Veja as instruções completas no [README.md principal do projeto (Raiz)](../README.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🚀 Como Executar o Frontend
 
-## Learn More
+1. Certifique-se de estar na pasta do frontend:
+   ```bash
+   cd frontend
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. Instale as dependências com o npm:
+   ```bash
+   npm install
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. Execute o servidor de desenvolvimento:
+   ```bash
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+4. Abra **[http://localhost:3000](http://localhost:3000)** no seu navegador para acessar a interface do usuário.
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 🏗️ Estrutura de Pastas do Frontend
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+* `app/`: Contém as rotas do Next.js (App Router), incluindo páginas como Dashboard, Media Library, Upload, Tags, Coleções e Login.
+* `components/`: Componentes visuais reutilizáveis (cards, modais, loaders, grids).
+* `lib/`: Módulos utilitários, chamadas de API (via Axios com interceptors e auto-refresh de tokens) e gerenciamento de estado global (Zustand).
+* `public/`: Assets estáticos (imagens, ícones, fontes).
+
+---
+
+## 🔗 Links Úteis
+
+* **Guia Principal do MAM 10 (Banco, Docker, Backend e Agent):** [README.md na Raiz do Projeto](../README.md)
+* **API Backend:** `http://localhost:3001/api/v1`

@@ -155,6 +155,7 @@ export class AssetsService {
     const qb = this.assetRepo
       .createQueryBuilder('asset')
       .leftJoinAndSelect('asset.createdBy', 'createdBy')
+      .leftJoinAndSelect('asset.files', 'files')
       .where('asset.deletedAt IS NULL');
 
     // Search across title, description, original_filename
@@ -327,6 +328,54 @@ export class AssetsService {
       asset,
       ...data,
     });
+    return this.assetFileRepo.save(assetFile);
+  }
+
+  /**
+   * Updates or replaces the thumbnail file for an asset, deleting old ones.
+   */
+  async updateThumbnailFile(
+    assetId: string,
+    data: {
+      filename: string;
+      path: string;
+      size: number;
+      mimeType?: string;
+    },
+  ): Promise<AssetFile> {
+    const asset = await this.findById(assetId);
+
+    // Find all existing thumbnails for this asset
+    const existingThumbs = await this.assetFileRepo.find({
+      where: { asset: { id: assetId }, fileRole: FileRole.THUMBNAIL },
+    });
+
+    // Delete old files from disk and database
+    for (const thumb of existingThumbs) {
+      try {
+        if (fs.existsSync(thumb.path)) {
+          fs.unlinkSync(thumb.path);
+        }
+      } catch (err) {
+        this.logger.error(`Failed to delete old thumbnail file ${thumb.path}: ${err.message}`);
+      }
+      await this.assetFileRepo.remove(thumb);
+    }
+
+    // Create the new thumbnail file record
+    const assetFile = this.assetFileRepo.create({
+      asset,
+      fileRole: FileRole.THUMBNAIL,
+      filename: data.filename,
+      path: data.path,
+      size: data.size,
+      mimeType: data.mimeType || 'image/jpeg',
+    });
+
+    // Force bump updatedAt on asset to update frontend cache buster
+    asset.updatedAt = new Date();
+    await this.assetRepo.save(asset);
+
     return this.assetFileRepo.save(assetFile);
   }
 

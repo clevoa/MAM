@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MediaProcessingService } from './media-processing.service';
@@ -11,7 +11,7 @@ import { AssetsModule } from '../assets/assets.module';
     BullModule.registerQueue({
       name: 'media-processing',
     }),
-    AssetsModule,
+    forwardRef(() => AssetsModule),
     ConfigModule,
   ],
   providers: [

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuthStore } from "@/lib/store";
 import { assetsApi, mamTagsApi } from "@/lib/mam-api";
@@ -37,6 +37,9 @@ export default function AssetDetailPage() {
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [thumbnailBuster, setThumbnailBuster] = useState(Date.now());
+  const [capturingThumbnail, setCapturingThumbnail] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => { initFromStorage(); }, []);
 
@@ -99,6 +102,23 @@ export default function AssetDetailPage() {
     router.push("/media");
   }
 
+  async function handleCaptureThumbnail() {
+    if (!asset || !videoRef.current) return;
+    const currentTime = videoRef.current.currentTime;
+    setCapturingThumbnail(true);
+    try {
+      await assetsApi.captureThumbnail(asset.id, currentTime);
+      setThumbnailBuster(Date.now());
+      await loadAsset();
+      alert("Thumbnail atualizado com sucesso!");
+    } catch (err) {
+      console.error("Error capturing thumbnail:", err);
+      alert("Erro ao capturar thumbnail.");
+    } finally {
+      setCapturingThumbnail(false);
+    }
+  }
+
   if (loading) return (
     <div style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>Carregando...</div>
   );
@@ -153,15 +173,33 @@ export default function AssetDetailPage() {
                 <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
               </div>
             ) : asset.assetType === "video" && (asset.status === "ready" || asset.status === "review" || asset.status === "approved") ? (
-              <div style={{ width: "100%", height: "100%" }}>
+              <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}>
                 <video
+                  key={`${asset.id}-${thumbnailBuster}`}
+                  ref={videoRef}
                   controls
-                  poster={assetsApi.getThumbnailUrl(asset.id)}
+                  poster={assetsApi.getThumbnailUrl(asset.id) + "?t=" + thumbnailBuster}
                   style={{ width: "100%", maxHeight: 450, background: "#000" }}
                 >
                   <source src={assetsApi.getProxyUrl(asset.id)} type="video/mp4" />
                   Seu navegador não suporta vídeo HTML5.
                 </video>
+                <div style={{
+                  padding: "0.5rem 1rem",
+                  background: "rgba(0,0,0,0.2)",
+                  borderTop: "1px solid var(--border)",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}>
+                  <button
+                    className="btn-ghost"
+                    style={{ fontSize: "0.85rem", display: "flex", alignItems: "center", gap: 6, height: 32 }}
+                    onClick={handleCaptureThumbnail}
+                    disabled={capturingThumbnail}
+                  >
+                    📸 {capturingThumbnail ? "Capturando..." : "Definir frame atual como Thumbnail"}
+                  </button>
+                </div>
               </div>
             ) : asset.assetType === "audio" && (asset.status === "ready" || asset.status === "review" || asset.status === "approved") ? (
               <div style={{ textAlign: "center", width: "100%", padding: "2rem" }}>

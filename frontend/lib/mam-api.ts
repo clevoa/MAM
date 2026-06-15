@@ -131,6 +131,10 @@ export const assetsApi = {
         : `${window.location.protocol}//${window.location.host}/api/v1`;
     return `${base}/media-stream/${assetId}/original`;
   },
+
+  /** Capture thumbnail at a specific time (in seconds) */
+  captureThumbnail: (id: string, time: number) =>
+    api.post<{ success: boolean; filename: string }>(`/assets/${id}/thumbnail`, { time }),
 };
 
 // --- Tags API ---

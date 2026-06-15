@@ -1,6 +1,7 @@
 import {
   Controller, Get, Post, Patch, Delete, Param, Body, Query,
   UseGuards, UseInterceptors, UploadedFile, Req, Res, HttpCode, HttpStatus,
+  Inject, forwardRef, NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -15,6 +16,7 @@ import { AuditService } from '../audit/audit.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
+import { MediaProcessingService } from '../media-processing/media-processing.service';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -67,6 +69,8 @@ export class AssetsController {
     private readonly auditService: AuditService,
     private readonly configService: ConfigService,
     @InjectQueue('media-processing') private readonly processingQueue: Queue,
+    @Inject(forwardRef(() => MediaProcessingService))
+    private readonly mediaService: MediaProcessingService,
   ) {}
 
   /** POST /api/v1/assets — Create asset manually */
@@ -254,5 +258,34 @@ export class AssetsController {
     });
 
     return { jobId: job.id, assetId: asset.id, status: 'queued' };
+  }
+
+  /** POST /api/v1/assets/:id/thumbnail — Capture thumbnail at a specific time */
+  @Post(':id/thumbnail')
+  async captureThumbnail(
+    @Param('id') id: string,
+    @Body('time') time: number,
+  ) {
+    const asset = await this.assetsService.findById(id);
+    if (!asset.storagePath) {
+      throw new NotFoundException('Asset has no storage path');
+    }
+
+    const thumb = await this.mediaService.generateThumbnail(
+      asset.storagePath,
+      asset.id,
+      asset.duration || 0,
+      time,
+    );
+
+    const stats = fs.statSync(thumb.outputPath);
+    await this.assetsService.updateThumbnailFile(asset.id, {
+      filename: thumb.filename,
+      path: thumb.outputPath,
+      size: stats.size,
+      mimeType: 'image/jpeg',
+    });
+
+    return { success: true, filename: thumb.filename };
   }
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store";
 import { useAssetsStore, useTagsStore } from "@/lib/mam-store";
 import { STATUS_CONFIG, ASSET_TYPE_CONFIG, type AssetType, type AssetStatus } from "@/types/mam";
+import { assetsApi } from "@/lib/mam-api";
 
 function formatBytes(b: number) {
   if (b < 1024) return `${b} B`;
@@ -47,6 +48,18 @@ export default function MediaPage() {
 
   // Refetch when filters change
   useEffect(() => { fetchAssets(); }, [page, search, assetType, status]);
+
+  // Poll if there are any processing assets in the list
+  useEffect(() => {
+    const hasProcessing = assets.some((a) => a.status === "processing");
+    if (!hasProcessing) return;
+
+    const interval = setInterval(() => {
+      fetchAssets();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [assets, fetchAssets]);
 
   const handleSearch = useCallback(() => {
     setSearch(searchInput);
@@ -195,7 +208,15 @@ export default function MediaPage() {
                 display: "flex", alignItems: "center", justifyContent: "center",
                 fontSize: "2.5rem", position: "relative",
               }}>
-                {ASSET_TYPE_CONFIG[asset.assetType]?.icon || "📎"}
+                {asset.files?.some(f => f.fileRole === "thumbnail") ? (
+                  <img
+                    src={`${assetsApi.getThumbnailUrl(asset.id)}?t=${new Date(asset.updatedAt).getTime()}`}
+                    alt={asset.title}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  ASSET_TYPE_CONFIG[asset.assetType]?.icon || "📎"
+                )}
                 {asset.duration && (
                   <span style={{
                     position: "absolute", bottom: 6, right: 6,
@@ -258,9 +279,23 @@ export default function MediaPage() {
                 gap: "1rem", padding: "0.65rem 1rem", cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: "1.1rem" }}>
-                {ASSET_TYPE_CONFIG[asset.assetType]?.icon}
-              </span>
+              <div style={{
+                width: 32, height: 24, display: "flex", alignItems: "center",
+                justifyContent: "center", borderRadius: 4, overflow: "hidden",
+                background: "var(--bg-hover)", alignSelf: "center"
+              }}>
+                {asset.files?.some(f => f.fileRole === "thumbnail") ? (
+                  <img
+                    src={`${assetsApi.getThumbnailUrl(asset.id)}?t=${new Date(asset.updatedAt).getTime()}`}
+                    alt=""
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  <span style={{ fontSize: "1rem" }}>
+                    {ASSET_TYPE_CONFIG[asset.assetType]?.icon || "📎"}
+                  </span>
+                )}
+              </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 500, fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {asset.title}

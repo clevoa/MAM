@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
 import { BullModule } from '@nestjs/bullmq';
@@ -11,6 +11,7 @@ import { AssetsService } from './assets.service';
 import { AuditModule } from '../audit/audit.module';
 import { TagsModule } from '../tags/tags.module';
 import { CollectionsModule } from '../collections/collections.module';
+import { MediaProcessingModule } from '../media-processing/media-processing.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CollectionsModule } from '../collections/collections.module';
     AuditModule,
     TagsModule,
     CollectionsModule,
+    forwardRef(() => MediaProcessingModule),
   ],
   controllers: [AssetsController, AssetsMediaController],
   providers: [AssetsService],

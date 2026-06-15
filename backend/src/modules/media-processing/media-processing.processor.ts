@@ -64,13 +64,13 @@ export class MediaProcessingProcessor extends WorkerHost {
             filePath,
             assetId,
             probeResult.duration,
+            0, // 0s (first frame)
           );
           await job.updateProgress(60);
 
           // Register as AssetFile
           const thumbStats = require('fs').statSync(thumb.outputPath);
-          await this.assetsService.addFile(assetId, {
-            fileRole: FileRole.THUMBNAIL,
+          await this.assetsService.updateThumbnailFile(assetId, {
             filename: thumb.filename,
             path: thumb.outputPath,
             size: thumbStats.size,

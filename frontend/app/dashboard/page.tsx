@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store";
 import { useDashboardStore, useAssetsStore } from "@/lib/mam-store";
 import { STATUS_CONFIG, ASSET_TYPE_CONFIG } from "@/types/mam";
+import { assetsApi } from "@/lib/mam-api";
 
 function formatBytes(b: number) {
   if (b < 1024) return `${b} B`;
@@ -30,6 +31,19 @@ export default function DashboardPage() {
     useAssetsStore.setState({ limit: 5, page: 1 });
     fetchAssets();
   }, [token]);
+
+  // Poll if there are any processing assets in the list
+  useEffect(() => {
+    const hasProcessing = assets.some((a) => a.status === "processing");
+    if (!hasProcessing) return;
+
+    const interval = setInterval(() => {
+      fetchAssets();
+      fetchStats();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [assets, fetchAssets, fetchStats]);
 
   const statCards = stats ? [
     { label: "Total Assets", value: stats.totalAssets, icon: "📦", color: "#6366f1" },
@@ -130,9 +144,28 @@ export default function DashboardPage() {
                 }}
                 className="file-item"
               >
-                <span style={{ fontSize: "1.2rem" }}>
-                  {ASSET_TYPE_CONFIG[asset.assetType]?.icon || "📎"}
-                </span>
+                <div style={{
+                  width: 32,
+                  height: 24,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 4,
+                  overflow: "hidden",
+                  background: "var(--bg-hover)"
+                }}>
+                  {asset.files?.some(f => f.fileRole === "thumbnail") ? (
+                    <img
+                      src={`${assetsApi.getThumbnailUrl(asset.id)}?t=${new Date(asset.updatedAt).getTime()}`}
+                      alt=""
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: "1rem" }}>
+                      {ASSET_TYPE_CONFIG[asset.assetType]?.icon || "📎"}
+                    </span>
+                  )}
+                </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{
                     fontWeight: 500, fontSize: "0.9rem",

@@ -28,7 +28,16 @@ export class MediaProcessingService {
   private readonly thumbnailTimePercent: number;
 
   constructor(private readonly config: ConfigService) {
-    this.ffmpegPath = this.config.get<string>('FFMPEG_PATH') || 'ffmpeg';
+    let ffmpegPath = this.config.get<string>('FFMPEG_PATH');
+    if (!ffmpegPath) {
+      try {
+        const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
+        ffmpegPath = ffmpegInstaller.path;
+      } catch {
+        ffmpegPath = 'ffmpeg';
+      }
+    }
+    this.ffmpegPath = ffmpegPath;
     this.ffprobePath = this.config.get<string>('FFPROBE_PATH') || 'ffprobe';
     this.storageRoot = this.config.get<string>('STORAGE_ROOT') || 'G:/assets';
     this.proxyMaxHeight = Number(this.config.get('PROXY_MAX_HEIGHT')) || 720;
@@ -94,22 +103,35 @@ export class MediaProcessingService {
     inputPath: string,
     assetId: string,
     duration: number,
+    time?: number,
   ): Promise<{ outputPath: string; filename: string }> {
-    const seekTime = Math.max(0, (duration * this.thumbnailTimePercent) / 100);
+    const seekTime = time !== undefined ? time : Math.max(0, (duration * this.thumbnailTimePercent) / 100);
     const filename = `${assetId}_thumb.jpg`;
     const outputPath = path.join(this.storageRoot, 'thumbnails', filename);
 
-    this.logger.log(`Generating thumbnail at ${seekTime.toFixed(1)}s → ${outputPath}`);
+    this.logger.log(`Generating thumbnail at ${seekTime.toFixed(2)}s (precise=${time !== undefined}) → ${outputPath}`);
 
-    await execFileAsync(this.ffmpegPath, [
-      '-y',
-      '-ss', seekTime.toFixed(2),
-      '-i', inputPath,
-      '-frames:v', '1',
-      '-q:v', '3',
-      '-vf', 'scale=-2:480',
-      outputPath,
-    ], { timeout: 60000 });
+    const ffmpegArgs = time !== undefined
+      ? [
+          '-y',
+          '-i', inputPath,
+          '-ss', seekTime.toFixed(2),
+          '-frames:v', '1',
+          '-q:v', '3',
+          '-vf', 'scale=-2:480',
+          outputPath,
+        ]
+      : [
+          '-y',
+          '-ss', seekTime.toFixed(2),
+          '-i', inputPath,
+          '-frames:v', '1',
+          '-q:v', '3',
+          '-vf', 'scale=-2:480',
+          outputPath,
+        ];
+
+    await execFileAsync(this.ffmpegPath, ffmpegArgs, { timeout: 60000 });
 
     // Verify output exists
     if (!fs.existsSync(outputPath)) {
